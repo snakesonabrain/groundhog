@@ -322,7 +322,7 @@ class DeBeerCalculation(object):
         for i, row in calc.iterrows():
             try:
                 calc.loc[i, 'phi [deg]'] = np.rad2deg(
-                    self.phi_func()(1000 * row['qc [MPa]'] / row['Effective vertical stress [kPa]']))
+                    self.phi_func()(1000 * row['qc [MPa]'] / row['Vertical effective stress [kPa]']))
             except:
                 calc.loc[i, 'phi [deg]'] = 45
         # Determine the values of the normalised depths h/d and h/D

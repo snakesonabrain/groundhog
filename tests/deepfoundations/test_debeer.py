@@ -86,3 +86,39 @@ class Test_shaftcalcdebeer(unittest.TestCase):
             0.85,
             2
         )
+
+
+class Test_debeer_effective_stress_regression(unittest.TestCase):
+
+    def test_base_resistance_uses_vertical_effective_stress_for_phi(self):
+        depth = np.arange(0, 12.01, 0.2)
+        qc = np.full(depth.shape, 10.0)
+        calc = debeer.DeBeerCalculation(depth=depth, qc=qc, diameter_pile=0.4)
+        calc.resample_data(spacing=0.2)
+        profile = SoilProfile({
+            'Depth from [m]': [0],
+            'Depth to [m]': [12],
+            'Soil type': ['Sand'],
+            'Total unit weight [kN/m3]': [20]
+        })
+        calc.set_soil_layers(soilprofile=profile, water_level=0)
+
+        result = calc.calculate_base_resistance_standard_diameter(pile_diameter=0.4)
+
+        self.assertIn('Vertical effective stress [kPa]', result.columns)
+        phi_func = calc.phi_func()
+        phi_values = []
+        for depth_value in [1, 2, 5, 10]:
+            row = result.loc[np.isclose(result['z [m]'], depth_value)].iloc[0]
+            expected_effective_stress = 10 * depth_value
+            self.assertAlmostEqual(
+                row['Vertical effective stress [kPa]'],
+                expected_effective_stress,
+                places=12
+            )
+            expected_phi = np.rad2deg(phi_func(1000 * 10 / expected_effective_stress))
+            self.assertAlmostEqual(row['phi [deg]'], expected_phi, places=12)
+            phi_values.append(row['phi [deg]'])
+
+        self.assertGreater(phi_values[0], phi_values[-1])
+        self.assertNotAlmostEqual(phi_values[0], 45.0, places=12)

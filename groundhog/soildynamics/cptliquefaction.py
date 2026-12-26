@@ -792,7 +792,7 @@ def Qtn_cs_robertson_cabal_2022(
 
 
 QTN_CS_ROBERTSON_WRIDE_1998 = {
-    "sigma_vo": {"type": "float", "min_value": 0.0, "max_value": None},
+    "sigma_vo_eff": {"type": "float", "min_value": 0.0, "max_value": None},
     "ic": {"type": "float", "min_value": 0.0, "max_value": 2.6},
     "qc": {"type": "float", "min_value": 0.0, "max_value": 120.0},
     "Fr": {"type": "float", "min_value": 0.0, "max_value": 10.0},
@@ -806,14 +806,13 @@ QTN_CS_ROBERTSON_WRIDE_1998_ERRORRETURN = {
 
 @Validator(QTN_CS_ROBERTSON_WRIDE_1998, QTN_CS_ROBERTSON_WRIDE_1998_ERRORRETURN)
 def Qtn_cs_robertson_wride_1998(
-    sigma_vo, ic, qc, Fr, atmospheric_pressure=100, **kwargs
+    sigma_vo_eff, ic, qc, Fr, atmospheric_pressure=100, **kwargs
 ):
     """
     Calculates the normalized cone penetration resistance with fines correction (:math:`Q_{tn,cs}`) based on the methodology outlined by Robertson and Wride (1998).
 
-    The calculation involves normalizing the cone tip resistance (:math:`q_c`) for overburden stress effects and adjusting for fines content using a fines correction factor (:math:`K_c`). The stress normalization is performed using a correction factor (:math:`C_Q`), which depends on total vertical stress (:math:`\\sigma_v`), and the final corrected resistance is obtained as :math:`q_{c1N,cs}`.
+    The calculation involves normalizing the cone tip resistance (:math:`q_c`) for overburden stress effects and adjusting for fines content using a fines correction factor (:math:`K_c`). The stress normalization is performed using a correction factor (:math:`C_Q`), which depends on effective vertical stress (:math:`\\sigma_v^{\\prime}`), and the final corrected resistance is obtained as :math:`q_{c1N,cs}`.
 
-    :param sigma_vo: Total vertical stress at the depth of interest (:math:`\\sigma_v`) [:math:`kPa`] - Suggested range: sigma_vo > 0.0
     :param sigma_vo_eff: Effective vertical stress at the depth of interest (:math:`\\sigma_v^{\\prime}`) [:math:`kPa`] - Suggested range: sigma_vo_eff > 0.0
     :param ic: Soil behavior type index (:math:`I_c`) [:math:`-`] - Suggested range: 1.0 <= ic <= 3.5
     :param qc: Total cone tip resistance (:math:`q_c`) [:math:`MPa`] - Suggested range: qc >= 0.0
@@ -821,7 +820,7 @@ def Qtn_cs_robertson_wride_1998(
     :param atmospheric_pressure: Reference atmospheric pressure (:math:`P_a`) [:math:`kPa`] - Suggested range: atmospheric_pressure > 0.0 (optional, default=100.0)
 
     .. math::
-        C_Q = \\min \\left( \\left( \\frac{P_a}{\\sigma_v} \\right)^{0.5}, 2 \\right)
+        C_Q = \\min \\left( \\left( \\frac{P_a}{\\sigma_v^{\\prime}} \\right)^{0.5}, 2 \\right)
 
         q_{c1N} = \\frac{q_c}{0.001 P_a} \\cdot C_Q
 
@@ -839,10 +838,10 @@ def Qtn_cs_robertson_wride_1998(
 
     Example:
         >>> result = Qtn_cs_robertson_wride_1998(
-        ...     sigma_vo=100, sigma_vo_eff=80, ic=2.0, qc=10, Fr=0.3
+        ...     sigma_vo_eff=80, ic=2.0, qc=10, Fr=0.3
         ... )
         >>> print(result)
-        {'Qtn_cs [-]': 95.4}
+        {'Qtn_cs [-]': 111.8}
 
     Reference:
         - Robertson, P. K., & Wride, C. E. (1998). Evaluating cyclic liquefaction potential using the cone penetration test. Canadian Geotechnical Journal, 35(3), 442-459.
@@ -850,7 +849,7 @@ def Qtn_cs_robertson_wride_1998(
     # Stress normalization
     # page 447 of Robertson and Wride (1998)
     # Evaluating cyclic liquefaction potential usig the cone penetration test
-    C_Q = min((atmospheric_pressure / sigma_vo) ** 0.5, 2)
+    C_Q = min((atmospheric_pressure / sigma_vo_eff) ** 0.5, 2)
 
     # Stress normalized tip resistance
     # page 447 - equation 3 of Robertson and Wride (1998)
@@ -1108,6 +1107,7 @@ def liquefaction_strains_zhang(FoS_liq, relative_density, Qtn_cs, **kwargs):
         102 \\cdot Q_{tn,cs}^{-0.82}, & 0.0 \\leq FoS_{liq} \\leq 0.55, 33 \\leq Q_{tn,cs} \\leq 200 \\\\
         2411 \\cdot Q_{tn,cs}^{-1.45}, & 0.55 < FoS_{liq} \\leq 0.65, 147 < Q_{tn,cs} \\leq 200 \\\\
         1690 \\cdot Q_{tn,cs}^{-1.46}, & 0.75 < FoS_{liq} \\leq 0.85, 80 < Q_{tn,cs} \\leq 200 \\\\
+        1430 \\cdot Q_{tn,cs}^{-1.48}, & 0.85 < FoS_{liq} \\leq 0.95, 60 < Q_{tn,cs} \\leq 200 \\\\
         5.8, & Q_{tn,cs} < 33, FoS_{liq} < 1 \\\\
         \\end{cases}
 
@@ -1158,7 +1158,7 @@ def liquefaction_strains_zhang(FoS_liq, relative_density, Qtn_cs, **kwargs):
         eps = 1690 * Qtn_cs**-1.46
     if FoS_liq > 0.85 and FoS_liq <= 0.95 and Qtn_cs >= 33 and Qtn_cs <= 60:
         eps = 102 * Qtn_cs**-0.82
-    if FoS_liq > 0.85 and FoS_liq <= 0.95 and Qtn_cs > 80 and Qtn_cs <= 200:
+    if FoS_liq > 0.85 and FoS_liq <= 0.95 and Qtn_cs > 60 and Qtn_cs <= 200:
         eps = 1430 * Qtn_cs**-1.48
     if FoS_liq > 0.95 and FoS_liq <= 1.05 and Qtn_cs >= 33 and Qtn_cs <= 200:
         eps = 64 * Qtn_cs**-0.93

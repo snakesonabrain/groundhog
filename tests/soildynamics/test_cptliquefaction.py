@@ -216,6 +216,10 @@ class TestCptLiquefaction(unittest.TestCase):
         out = Qtn_cs_robertson_wride_1998(130, 2.1, 7, 2)
         self.assertAlmostEqual(out.get("Qtn_cs [-]"), 89.3134, places=4)
 
+        # Normalisation uses the effective vertical stress
+        out = Qtn_cs_robertson_wride_1998(sigma_vo_eff=90, ic=1.4, qc=7, Fr=0.5)
+        self.assertAlmostEqual(out.get("Qtn_cs [-]"), 73.7865, places=4)
+
         # Error case (ic out of range)
         out = Qtn_cs_robertson_wride_1998(130, 4.0, 7, 2)
         self.assertTrue(np.isnan(out.get("Qtn_cs [-]")))
@@ -265,6 +269,10 @@ class TestCptLiquefaction(unittest.TestCase):
         out = liquefaction_strains_zhang(0.87, 0.4, 120)
         self.assertAlmostEqual(out.get("eps_liq [%]"), 1.20, places=2)
         self.assertAlmostEqual(out.get("gamma_liq [%]"), 10.3, places=1)
+
+        # FoS_liq = 0.9 with Qtn_cs between 60 and 80, Zhang et al (2002) equation A9
+        out = liquefaction_strains_zhang(0.9, 0.4, 70)
+        self.assertAlmostEqual(out.get("eps_liq [%]"), 2.66, places=2)
 
         # Error case (negative relative_density)
         out = liquefaction_strains_zhang(0.87, -0.4, 120)

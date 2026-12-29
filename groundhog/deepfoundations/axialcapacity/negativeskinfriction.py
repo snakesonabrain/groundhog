@@ -42,7 +42,7 @@ def negativeskinfriction_pilegroup_zeevaertdebeer(
         diameter, diameter_influence,
         **kwargs):
     """
-    Calculates the negative skin friction for a pile in a pile group according to the method of Zeevaert en De Beer. To allow any unit weight profile, the differential equation is solved in finite difference form.
+    Calculates the negative skin friction for a pile in a pile group according to the method of Zeevaert en De Beer. To allow any unit weight profile, the differential equation is solved for each depth step, with the average of :math:`\\gamma^{\\prime}` and :math:`m` over the step.
 
     :param depths: Array with depths used for the calculation (:math:`z`) [:math:`m`] - Elementtype: float, order: ascending, unique: True, empty entries allowed: False
     :param effective_unit_weights: Array with effective unit weights used for the calculation (:math:`\\gamma^{\\prime}`) [:math:`kN/m3`] - Elementtype: float, order: None, unique: False, empty entries allowed: False
@@ -57,7 +57,9 @@ def negativeskinfriction_pilegroup_zeevaertdebeer(
 
         m = K_0 \\cdot \\tan \\delta^{\\prime} \\cdot \\frac{O_s}{A}
 
-        \\frac{\\Delta \\sigma_{v,i+1}^{\\prime}}{\\Delta z} - \\gamma^{\\prime} + m \\cdot \\sigma_{v,i}^{\\prime} = 0
+        \\sigma_{v,i+1}^{\\prime} = \\sigma_{v,i}^{\\prime} \\cdot e^{-m \\cdot \\Delta z} + \\frac{\\gamma^{\\prime}}{m} \\cdot \\left( 1 - e^{-m \\cdot \\Delta z} \\right) \\quad (\\text{for } m = 0: \\ \\sigma_{v,i}^{\\prime} + \\gamma^{\\prime} \\cdot \\Delta z)
+
+        F_{n, group} = A \\cdot \\left( \\sigma_{vo}^{\\prime} - \\sigma_{v}^{\\prime} \\right)
 
         \\sigma_{v,0}^{\\prime} = p_0^{\\prime}
 
@@ -67,7 +69,7 @@ def negativeskinfriction_pilegroup_zeevaertdebeer(
 
     :returns: Dictionary with the following keys:
 
-        - 'virgin_effective_stress [kPa]': Effective stress profile in the absence of surcharge (:math:`\\sigma_{vo}^{\\prime}`)  [:math:`kPa`]
+        - 'virgin_effective_stress [kPa]': Effective stress profile, including the surcharge, without soil hanging on the pile (:math:`\\sigma_{vo}^{\\prime}`)  [:math:`kPa`]
         - 'group_effective_stress [kPa]': Effective stress accounting for the effect of soil hanging on the pile (:math:`\\sigma_{v}^{\\prime}`)  [:math:`kPa`]
         - 'negative_skin_friction_profile_single [kN]': Cumulative negative skin friction for a single pile (:math:`F_{n}`)  [:math:`kN`]
         - 'negative_skin_friction_profile_group [kN]': Cumulative negative skin friction for pile in the group (:math:`F_{n, group}`)  [:math:`kN`]
@@ -85,7 +87,7 @@ def negativeskinfriction_pilegroup_zeevaertdebeer(
 
     """
     # Validation
-    if diameter_influence < diameter:
+    if diameter_influence <= diameter:
         raise ValueError("Diameter of the zone of influence should be greated than the pile diameter")
     if len(depths) != len(effective_unit_weights) or len(depths) != len(lateral_earth_pressure_coefficients) or \
         len(depths) != len(interface_friction_angles):
@@ -102,23 +104,21 @@ def negativeskinfriction_pilegroup_zeevaertdebeer(
         y=np.array(effective_unit_weights),
         x=np.array(depths))) + surcharge
 
-    sigma_v_neg_fd = np.zeros(len(depths))
-    sigma_v_neg_fd[0] = surcharge
-    for i, z in enumerate(depths):
-        if i > 0:
-            sigma_v_neg_fd[i] = np.diff(depths)[0] * (
-                    effective_unit_weights[i] -
-                    m_values[i] * sigma_v_neg_fd[i - 1] +
-                    (sigma_v_neg_fd[i - 1] / np.diff(depths)[0]))
-    _group_effective_stress = sigma_v_neg_fd
-    _negative_skin_friction_profile_single = \
-        np.append(0, cumulative_trapezoid(_virgin_effective_stress, depths)) * \
-        np.pi * diameter * np.array(lateral_earth_pressure_coefficients) * \
-        np.tan(np.radians(np.array(interface_friction_angles)))
-    _negative_skin_friction_profile_group = \
-        np.append(0, cumulative_trapezoid(sigma_v_neg_fd, depths)) * \
-        np.pi * diameter * np.array(lateral_earth_pressure_coefficients) * \
-        np.tan(np.radians(np.array(interface_friction_angles)))
+    # Solution of the differential equation for each depth step, with the average gamma' and m of the step
+    _group_effective_stress = np.zeros(len(depths))
+    _group_effective_stress[0] = surcharge
+    _negative_skin_friction_profile_single = np.zeros(len(depths))
+    _negative_skin_friction_profile_group = np.zeros(len(depths))
+    for i, dz in enumerate(np.diff(depths), start=1):
+        m_dz = 0.5 * (m_values[i - 1] + m_values[i]) * dz
+        weight = 0.5 * (effective_unit_weights[i - 1] + effective_unit_weights[i]) * dz
+        weight_factor = -np.expm1(-m_dz) / m_dz if m_dz != 0 else 1
+        _group_effective_stress[i] = _group_effective_stress[i - 1] * np.exp(-m_dz) + weight * weight_factor
+        _negative_skin_friction_profile_single[i] = _negative_skin_friction_profile_single[i - 1] + \
+            area * m_dz * 0.5 * (_virgin_effective_stress[i - 1] + _virgin_effective_stress[i])
+        # The soil hanging on the pile is what is missing in the vertical effective stress
+        _negative_skin_friction_profile_group[i] = _negative_skin_friction_profile_group[i - 1] + \
+            area * (-np.expm1(-m_dz) * _group_effective_stress[i - 1] + weight * (1 - weight_factor))
 
     _negative_skin_friction = _negative_skin_friction_profile_single[-1]
     _negative_skin_friction_group = _negative_skin_friction_profile_group[-1]

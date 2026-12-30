@@ -29,8 +29,10 @@ ROOTTIMEMETHOD_ERRORRETURN = {
     't90 [s]': np.nan,
     'cv [m2/s]': np.nan,
     'cv [m2/yr]': np.nan,
+    'O': None,
     'A': None,
     'B': None,
+    'C': None,
     'plot': None
 }
 
@@ -127,6 +129,7 @@ def roottimemethod(times, settlements, drainagelength, initialguess_override=np.
         initial_guess = initialguess_override
 
     sqrt_t90 = root(intersection, initial_guess).x[0]
+    d90 = OB_func(sqrt_t90)
 
     # Determine cv from the calculation
     cv_roottime = (0.848 * (drainagelength) ** 2) / (sqrt_t90 ** 2) # m2/s
@@ -147,8 +150,10 @@ def roottimemethod(times, settlements, drainagelength, initialguess_override=np.
         't90 [s]': sqrt_t90 ** 2,
         'cv [m2/s]': cv_roottime,
         'cv [m2/yr]': cv_roottime_m2year,
+        'O': pointO,
         'A': pointA,
         'B': pointB,
+        'C': (sqrt_t90 ** 2, d90),
         'plot': resultfig
     }
 
@@ -157,7 +162,8 @@ LOGTIMEMETHOD = {
     'times': {'type': 'list', 'elementtype': 'float', 'order': 'ascending', 'unique': True, 'empty_allowed': False},
     'settlements': {'type': 'list', 'elementtype': 'float', 'order': None, 'unique': False, 'empty_allowed': False},
     'drainagelength': {'type': 'float', 'min_value': 0, 'max_value': None},
-    'initialguess_override': {'type': 'float', 'min_value': 0.0, 'max_value': None}
+    'initialguess_override': {'type': 'float', 'min_value': 0.0, 'max_value': None},
+    'void_ratios': {'type': 'bool',}
 }
 
 LOGTIMEMETHOD_ERRORRETURN = {
@@ -174,7 +180,7 @@ LOGTIMEMETHOD_ERRORRETURN = {
 }
 
 @Validator(LOGTIMEMETHOD, LOGTIMEMETHOD_ERRORRETURN)
-def logtimemethod(times, settlements, drainagelength, initialguess_override=np.nan, ignore_warnings=True, showfig=True, **kwargs):
+def logtimemethod(times, settlements, drainagelength, initialguess_override=np.nan, void_ratios=False, ignore_warnings=True, showfig=True, **kwargs):
     """
     Calculates the log-time construction for determining the coefficient of consolidation for an oedometer test
     (or any other soil mechanical test involving consolidation).
@@ -201,9 +207,10 @@ def logtimemethod(times, settlements, drainagelength, initialguess_override=np.n
     The following input parameters are expected:
 
     :param times: Array with time values in seconds, increasing from 0s at the start of the test
-    :param settlements: Array with settlement values, increasing from 0 at the origin. The units are not important as only the time for 90% consolidation is determined.
+    :param settlements: Array with settlement (or void ratio) values, increasing from 0 at the origin. The units are not important as only the time for 90% consolidation is determined. If void ratio is passed, a valid value for the secondary compression index :math:`C_{\\alpha}` is obtained.
     :param drainagelength: Drainage length for the consolidation (:math:`H_{dr}`) [m] - Suggested range: drainagelength > 0
     :param initialguess_override: Override for the initial guess for :math:`\\sqrt{t_{100}}`, default=np.nan
+    :param void_ratios: Boolean determining is void ratios are passed. If so, the secondary compression index is calculated.
 
     .. figure:: images/log_time.png
         :figwidth: 500.0
@@ -302,6 +309,12 @@ def logtimemethod(times, settlements, drainagelength, initialguess_override=np.n
     # t50 is calculated from the position E
     t50 = 10 ** xE
 
+    # Secondary compression index can be calculated is void ratios are provided instead of settlements.
+    if void_ratios:
+        secondary_compression_index = -(y2_secondary - yA) / np.log10(x2_secondary / 10 ** xA)
+    else:
+        secondary_compression_index = np.nan
+
     # Determine cv from the calculation
     cv_logtime = (0.197 * (drainagelength) ** 2) / (t50) # m2/s
     cv_logtime_m2year = cv_logtime * 3600 * 24 * 365 # m2/yr
@@ -332,5 +345,6 @@ def logtimemethod(times, settlements, drainagelength, initialguess_override=np.n
         'C': (xC, yC),
         'D': (xB, yD),
         'E': (xE, yE),
+        'C_alpha [-]': secondary_compression_index,  
         'plot': resultfig
     }

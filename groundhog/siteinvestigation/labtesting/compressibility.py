@@ -130,6 +130,7 @@ def roottimemethod(times, settlements, drainagelength, initialguess_override=np.
 
     sqrt_t90 = root(intersection, initial_guess).x[0]
     d90 = OB_func(sqrt_t90)
+    print(d90)
 
     # Determine cv from the calculation
     cv_roottime = (0.848 * (drainagelength) ** 2) / (sqrt_t90 ** 2) # m2/s

@@ -27,7 +27,7 @@ setup(
       author='Bruno Stuyts',
       author_email='bruno@pro-found.be',
       license='GNU GPLv3',
-      packages=find_namespace_packages(),
+      packages=find_namespace_packages(include=['groundhog', 'groundhog.*']),
       include_package_data=True,
       zip_safe=False,
       classifiers=[

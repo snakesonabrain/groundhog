@@ -40,6 +40,14 @@ class Test_parameter_selection(unittest.TestCase):
         )
         self.assertAlmostEqual(result['Xk'], 320.44, 2)
 
+    def test_constant_value_unknown_cov(self):
+        # Mean 105, standard deviation with n - 1: sqrt(2000 / 4), t(4, 0.95) = 2.1318
+        data = [80, 95, 100, 110, 140]
+        result = parameter_selection.constant_value(data=data, mode='Low', fail_silently=False)
+        self.assertAlmostEqual(result['Xk'], 52.78, 2)
+        result = parameter_selection.constant_value(data=data, mode='Mean', fail_silently=False)
+        self.assertAlmostEqual(result['Xk'], 83.68, 2)
+
     def test_linear_trend(self):
         result = parameter_selection.linear_trend(
             data=self.data,

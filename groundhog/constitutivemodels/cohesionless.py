@@ -86,17 +86,18 @@ class HardeningSoil(object):
         :param m: Stress exponent governing the stress dependency of the stiffness [-]
         :param N: Number of points where :math:`q` is calculated (:math:`\\sigma_1` is spaced evenly between :math:`\\sigma_{1,0}` and :math:`\\sigma_{1,f}`) 
         .. math::
-            q_f = \\frac{6 \\sin \\varphi}{3 - \\sin \\varphi} \\left( p + c \cot \\varphi \\right)
+            q_f = \\frac{2 \\sin \\varphi}{1 - \\sin \\varphi} \\left( \\sigma_3 + c \\cot \\varphi \\right)
 
             q_a = \\frac{q_f}{R_f}
 
             \\epsilon_1 = \\frac{q_a}{2 E_{50}} \\frac{(\\sigma_1 - \\sigma_3)}{q_a - (\\sigma_1 - \\sigma_3)} \\\\ \\text{for} \\\\ q \\leq q_f
         """
         _p0 = (1 / 3) * (sigma1_0 + 2 * sigma3)
-        _qf = (
-            (6 * np.sin(np.radians(self.friction_angle))) /
-            (3 - np.sin(np.radians(self.friction_angle)))) * \
-                (_p0 + self.cohesion * (1 / np.tan(np.radians(self.friction_angle))))
+        # Written with c * cos(phi) instead of c * cot(phi) * sin(phi), so it also holds for a zero friction angle
+        _qf = 2 * (
+            sigma3 * np.sin(np.radians(self.friction_angle)) +
+            self.cohesion * np.cos(np.radians(self.friction_angle))) / \
+                (1 - np.sin(np.radians(self.friction_angle)))
         _qa = _qf / self.Rf
         _sigma1_f = _qf + sigma3
         _sigma1 = np.linspace(sigma1_0, _sigma1_f, N)

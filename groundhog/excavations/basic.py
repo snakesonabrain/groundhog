@@ -174,9 +174,9 @@ def earthpressurecoefficients_rankine(
         
         P_p = \\frac{1}{2} K_{pR} \\gamma^{\\prime} H_0^2
         
-        \\xi_a = \\tan ^{-1} \\left( \\frac{\\sin \\varphi^{\\prime} \\sin \\theta_a}{1 - \\sin \\varphi^{\\prime} \\cos \\theta_a} \\right)
+        \\xi_a = \\tan ^{-1} \\left( \\frac{\\sin \\varphi^{\\prime} \\sin \\omega_a}{1 - \\sin \\varphi^{\\prime} \\cos \\omega_a} \\right)
         
-        \\xi_p = \\tan ^{-1} \\left( \\frac{\\sin \\varphi^{\\prime} \\sin \\theta_p}{1 + \\sin \\varphi^{\\prime} \\cos \\theta_a} \\right)
+        \\xi_p = \\tan ^{-1} \\left( \\frac{\\sin \\varphi^{\\prime} \\sin \\omega_p}{1 + \\sin \\varphi^{\\prime} \\cos \\omega_p} \\right)
     
     :returns: Dictionary with the following keys:
         
@@ -218,11 +218,11 @@ def earthpressurecoefficients_rankine(
     _theta_a = 0.25 * np.pi + 0.5 * phi + 0.5 * beta - 0.5 * np.arcsin(np.sin(beta) / np.sin(phi))
     _theta_p = 0.25 * np.pi - 0.5 * phi + 0.5 * beta + 0.5 * np.arcsin(np.sin(beta) / np.sin(phi))
     _ksi_a = np.arctan(
-        (np.sin(phi) * np.sin(_theta_a)) / 
-        (1 - np.sin(phi) * np.cos(_theta_a)))
+        (np.sin(phi) * np.sin(_omega_a)) / 
+        (1 - np.sin(phi) * np.cos(_omega_a)))
     _ksi_p = np.arctan(
-        (np.sin(phi) * np.sin(_theta_p)) / 
-        (1 - np.sin(phi) * np.cos(_theta_p)))
+        (np.sin(phi) * np.sin(_omega_p)) / 
+        (1 + np.sin(phi) * np.cos(_omega_p)))
 
     return {
         'KaR [-]': _KaR,
